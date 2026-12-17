@@ -2,28 +2,54 @@
 name: Build JARVIS APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract source ZIP
+      - name: Locate Android project
+        shell: bash
         run: |
-          mkdir source
-          unzip -o JARVIS-Android-Source-1.zip -d source
-          PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -print -quit)")
+          if [ ! -f "settings.gradle.kts" ] || [ ! -d "app" ]; then
+            mkdir -p source
+            ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
+
+            if [ -z "$ZIP_FILE" ]; then
+              echo "ERROR: Android source ZIP not found."
+              exit 1
+            fi
+
+            unzip -q "$ZIP_FILE" -d source
+          fi
+
+          PROJECT_DIR=$(find . -type f -name "settings.gradle.kts" \
+            -not -path "./.git/*" \
+            -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: settings.gradle.kts not found."
+            exit 1
+          fi
+
+          if [ ! -d "$PROJECT_DIR/app" ]; then
+            echo "ERROR: app folder not found."
+            exit 1
+          fi
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Android project found at: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -43,5 +69,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-debug-apk
-          path: source/**/app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
