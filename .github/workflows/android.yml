@@ -32,24 +32,23 @@ jobs:
 
           unzip -oq "$ZIP_FILE" -d source
 
-      - name: Locate Android app
+      - name: Locate Android project
         shell: bash
         run: |
-          SETTINGS_FILE=$(find . -type f -name settings.gradle.kts \
-            -not -path "./.git/*" \
-            -not -path "*/.gradle/*" \
+          APP_BUILD=$(find source -type f \
+            -path "*/app/build.gradle.kts" \
             -print -quit)
 
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle.kts not found"
+          if [ -z "$APP_BUILD" ]; then
+            echo "ERROR: app/build.gradle.kts not found"
+            find source -maxdepth 6 -type d
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          PROJECT_DIR="${APP_BUILD%/app/build.gradle.kts}"
 
-          if [ ! -d "$PROJECT_DIR/app" ]; then
-            echo "ERROR: app folder not found in $PROJECT_DIR"
-            find . -maxdepth 6 -type d
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "ERROR: settings.gradle.kts missing from $PROJECT_DIR"
             exit 1
           fi
 
